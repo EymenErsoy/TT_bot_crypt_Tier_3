@@ -1,0 +1,49 @@
+Bu dosya, **VaultPro** mimarisinin çekirdek motorunu temsil eden, yüksek gizlilikli ve merkeziyetsiz operasyonlar için tasarlanmış bir **E2EE (End-to-End Encryption) Relay Bot** protokolüdür.
+
+Aşağıdaki metin, projenin teknik derinliğini ve sunduğu operasyonel güvenliği vurgulayan, niş kitleye hitap eden bir **README** dökümanıdır.
+
+---
+
+## 🛡️ VaultPro: Onion-Routed E2EE Messaging Protocol
+
+**VaultPro**, standart haberleşme platformları üzerinde statik gürültü (noise) içinde kaybolan, devlet düzeyinde kriptografik standartlar ve sıkılaştırılmış ağ güvenliği protokolleri kullanan gelişmiş bir iletişim katmanıdır. Bu sistem, güvenilmeyen ağlar üzerinden (Telegram dahil) tam gizlilik sağlamak üzere inşa edilmiştir.
+
+### 🧩 Mimari ve Güvenlik Katmanları
+
+#### 1. Ağ Katmanı: Tor-Only Enforcement (Kill-Switch)
+Sistem, **SOCKS5h** protokolü üzerinden zorunlu bir Tor tünellemesi kullanır.
+* **DNS Leak Protection:** Tüm DNS sorguları Tor çıkış düğümleri (exit nodes) üzerinden çözülür.
+* **Hardened Kill-Switch:** Bot, çalışma döngüsüne girmeden önce ve çalışma sırasında periyodik olarak `check.torproject.org` üzerinden kimlik doğrulaması yapar. Tor bağlantısı koptuğu anda operasyon durdurulur; gerçek IP sızıntısı matematiksel olarak engellenmiştir.
+
+#### 2. Kriptografik Çekirdek: Multi-Key Argon2id + AES-256-GCM
+Veri bütünlüğü ve gizliliği için hibrit bir yapı tercih edilmiştir:
+* **Key Derivation:** Kullanıcı tarafından sağlanan 7 farklı anahtar, **Argon2id** (Memory-hard) algoritması ile işlenerek yüksek entropili bir Master Key türetilir.
+* **Authenticated Encryption:** Mesajlar **AES-256** ile **GCM (Galois/Counter Mode)** modunda şifrelenir. Bu, hem gizliliği hem de verinin yolda değiştirilmediğini (integrity) garanti eder.
+* **Multi-Key Entropy:** 7 katmanlı anahtar yapısı, kaba kuvvet (brute-force) saldırılarını ve sosyal mühendislik yoluyla anahtar ele geçirme riskini minimize eder.
+
+#### 3. Anti-Forensic & Operasyonel Güvenlik
+* **Replay Attack Protection:** Her mesaj, içine gömülü 12-byte `nonce` ve zaman damgası (timestamp) ile gelir. Kullanılan nonce'lar SQLite veritabanında tutulur; aynı şifreli blok ikinci kez işlenemez.
+* **Temporal Isolation (TTL):** Çözülen mesajlar RAM üzerinde geçici olarak tutulur ve belirlenen süre (90s) sonunda bellekten ve sohbet geçmişinden otomatik olarak asenkron şekilde imha edilir.
+* **Noise Generation:** Bot, grup içerisinde rastgele zamanlarda sahte (fake) şifreli trafik oluşturarak metaveri analizini ve trafik patern takibini (traffic analysis) imkansız hale getirir.
+
+#### 4. Privilege Management (God Mode)
+Hiyerarşik yetkilendirme sistemi (User, Admin, God) ile botun tüm operasyonel yetenekleri izole edilmiştir:
+* **God-Level:** Botu duraklatma (Pause/Resume) ve tüm ağ trafiğini askıya alma yetkisine sahiptir.
+* **Encrypted Auditing:** Kritik olaylar (başarısız girişler, relay saldırıları) **SHA-256** ile türetilmiş ayrı bir anahtar ile şifrelenmiş log dosyasında tutulur.
+
+### 🛠️ Teknik Spesifikasyonlar
+
+|           Bileşen          |                    Teknoloji                   |
+|----------------------------|------------------------------------------------|
+| **Kripto Kütüphanesi**     | `PyCryptodome` & `Argon2-cffi`                 |
+| **Proxy Protokolü**        | `socks5h` (Tor Network)                        |
+| **Şifreleme Modu**         | `AES-256-GCM`                                  |
+| **KDF Parametreleri**      | `T=3, M=64MB, P=4`                             |
+| **Persistence**            | `SQLite3` (Nonce & Blocklist)                  |
+| **Concurrency**            | `Threading` (Session & Noise Workers)          |
+
+### ⚠️ Operasyonel Uyarı
+Bu protokol, **"Zero Trust"** prensibiyle çalışır. Anahtar yönetimi tamamen son kullanıcıya aittir. Bellek (RAM) üzerinde kalıcı hiçbir düz metin verisi bırakmaz. Audit logları dahi `LOG_PASS` girilmediği sürece `AES-GCM` altında opaktır.
+
+## Nacizhane fikrim bu proje bence 3/10 puanlık birşey tamam iyi hoş ama çokda profesyonel değil ama sonuçta amacım profesyonel birşey yapmak değil bir proje fikrini hayata geçirmek ve başkalarına fikir veya yol göstermektir bu projede kullanılan kütüphane yöntem veya fonksiyonlar ile aklına fikir gelen biri olması bile benim için yeterlidir. Bu kodlar tamamen benim tarafımdan hazırlanmadı tabikide AI kullandım ama tabikide AI kusursuz değil o kısımlarıda elimden geldiğince kapatmaya çalıştım.
+Saygılarımla ;) 
